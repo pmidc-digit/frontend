@@ -296,7 +296,7 @@ export const deactivateEmployee = getCommonContainer({
         },
         children: {
           previousButtonLabel: getLabel({
-            labelName: "DEACTIVATE EMPLOYEE",
+            labelName: "ACTIVATE EMPLOYEE",
             labelKey: "HR_DEACTIVATE_EMPLOYEE_LABEL"
           })
         },
@@ -562,7 +562,7 @@ export const ActivateEmployee = getCommonContainer({
         },
         children: {
           previousButtonLabel: getLabel({
-            labelName: "DEACTIVATE EMPLOYEE",
+            labelName: "ACTIVATE EMPLOYEE",
             labelKey: "HR_ACTIVATE_EMPLOYEE_LABEL"
           })
         },
