@@ -13,9 +13,10 @@ import { convertEpochToDate, getTranslatedLabel } from "../../utils";
 import { downloadReceiptFromFilestoreID } from "../../../../../ui-utils/commons";
 import "./index.css";
 import { toggleSpinner } from "egov-ui-framework/ui-redux/screen-configuration/actions";
-let result = [];
-(JSON.parse(localStorage.getItem("user-info"))).roles.filter((item) => { result.push(item.code); });
-const values = result.includes("ESEWAEMP");
+const userInfo = JSON.parse(localStorage.getItem("user-info") || "null") || {};
+const userRoles = Array.isArray(userInfo.roles) ? userInfo.roles : [];
+const values = userRoles.some((item) => item.code === "ESEWAEMP");
+const isUcCowcessUser = userRoles[0] && userRoles[0].code === "UC_COWCESS_USER";
 const PAYMENTSEARCH = {
   GET: {
     URL: "/collection-services/payments/",
@@ -184,7 +185,7 @@ export const callPGService = async (state, dispatch) => {
         amountPaid: amtToPay
       });
 
-      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
+      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
       try {
         dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
         const requestBody = {
@@ -1236,7 +1237,7 @@ const callBackForPay = async (state, dispatch) => {
 
   //---------------- Create Receipt ------------------//
   if (isFormValid) {
-    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
+    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
     dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
     try {
       let response = await httpRequest(
@@ -1364,7 +1365,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["NOC_CEMP"],
     //   action: "PAY"
     // },
-    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? false : true
+    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? false : true
   },
   makePayment: {
     componentPath: "Button",
@@ -1403,7 +1404,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["CITIZEN"],
     //   action: "PAY"
     // },
-    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? true : false
+    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? true : false
   }
 });
 

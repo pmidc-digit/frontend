@@ -5,7 +5,14 @@ import set from "lodash/set";
 const addJsonPath = store => next => action => {
   const { type } = action;
   if (type === screenActionTypes.INIT_SCREEN) {
-    addComponentJsonpath(action.screenConfig.components);
+    const components = action.screenConfig && action.screenConfig.components;
+    if (components) {
+      addComponentJsonpath(components);
+    } else {
+      console.error(
+        `[addJsonPath] INIT_SCREEN action for "${action.screenKey}" is missing screenConfig.components`
+      );
+    }
     next(action);
   } else {
     next(action);
