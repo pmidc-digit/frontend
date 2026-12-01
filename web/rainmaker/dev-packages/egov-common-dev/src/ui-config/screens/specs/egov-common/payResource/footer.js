@@ -13,58 +13,16 @@ import { convertEpochToDate, getTranslatedLabel } from "../../utils";
 import { downloadReceiptFromFilestoreID } from "../../../../../ui-utils/commons";
 import "./index.css";
 import { toggleSpinner } from "egov-ui-framework/ui-redux/screen-configuration/actions";
-let result = [];
-(JSON.parse(localStorage.getItem("user-info"))).roles.filter((item) => { result.push(item.code); });
-const values = result.includes("ESEWAEMP");
+const userInfo = JSON.parse(localStorage.getItem("user-info") || "null") || {};
+const userRoles = Array.isArray(userInfo.roles) ? userInfo.roles : [];
+const values = userRoles.some((item) => item.code === "ESEWAEMP");
+const isUcCowcessUser = userRoles[0] && userRoles[0].code === "UC_COWCESS_USER";
 const PAYMENTSEARCH = {
   GET: {
     URL: "/collection-services/payments/",
     ACTION: "_search",
   },
 };
-const getPaymentGatewayConfig = async (tenantId, businessService) => {
-  const mdmsBody = {
-    MdmsCriteria: {
-      tenantId: tenantId,
-      moduleDetails: [
-        {
-          moduleName: "PAYMENT",
-          masterDetails: [{ name: "PaymentGateway" }],
-          filter: `$.*.[?(@.businessService contains '${businessService}')]`,
-        }
-      ]
-    }
-  };
-
-  const response = await httpRequest(
-    "post",
-    "/egov-mdms-service/v1/_search",
-    "_search",
-    [],
-    mdmsBody
-  );
-
-  const gateways = get(response, "MdmsRes.PAYMENT.PaymentGateway", []);
-
-  return gateways.find((item) =>
-    item.active === true &&
-    Array.isArray(item.businessService) &&
-    item.businessService.indexOf(businessService) !== -1
-  );
-};
-
-const createGatewayCallbackUrl = (originalCallbackUrl, gateway) => {
-  const callbackBase = process.env.REACT_APP_GATEWAY_CALLBACK_BASE_URL || window.location.origin;
-
-  return (
-    callbackBase.replace(/\/$/, "") +
-    "/customization/open/punjab-pt/" +
-    gateway.toLowerCase() +
-    "/confirm?original_callback=" +
-    encodeURIComponent(originalCallbackUrl)
-  );
-};
-
 const getPaymentSearchAPI = (businessService = '') => {
   if (businessService == '-1') {
     return `${PAYMENTSEARCH.GET.URL}${PAYMENTSEARCH.GET.ACTION}`
@@ -86,7 +44,6 @@ const checkAmount = (totalAmount, customAmount, businessService) => {
 
 
 export const callPGService = async (state, dispatch) => {
-
   const BusinessService = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0].businessService");
   var diffDays;
   var fireNocConsumerNumber;
@@ -151,20 +108,7 @@ export const callPGService = async (state, dispatch) => {
       const url = isPublicSearch() ? "withoutAuth/egov-common/paymentRedirectPage" : "egov-common/paymentRedirectPage";
       const redirectUrl = process.env.NODE_ENV === "production" ? `citizen/${url}` : url;
       // const businessService = getQueryArg(window.location.href, "businessService"); businessService
-      let callbackUrl = `${window.location.origin}/${redirectUrl}`;
-      const paymentGatewayConfig = await getPaymentGatewayConfig(
-        tenantId,
-        bankBusinessService
-      );
-
-      const gateway = get(paymentGatewayConfig, "gateway");
-
-      if (!gateway) {
-        throw new Error(`No active payment gateway configured for ${bankBusinessService}`);
-      }
-
-      callbackUrl = createGatewayCallbackUrl(callbackUrl, gateway);
-
+      let callbackUrl = `${window.origin}/${redirectUrl}`;
       const { screenConfiguration = {} } = state;
       const { preparedFinalObject = {} } = screenConfiguration;
       const { ReceiptTemp = {} } = preparedFinalObject;
@@ -241,7 +185,7 @@ export const callPGService = async (state, dispatch) => {
         amountPaid: amtToPay
       });
 
-      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
+      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
       try {
         dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
         const requestBody = {
@@ -252,7 +196,7 @@ export const callPGService = async (state, dispatch) => {
             billId: get(billPayload, "Bill[0].id"),
             consumerCode: consumerCode,
             productInfo: "Common Payment",
-            gateway,
+            gateway: "RAZORPAY",
             taxAndPayments,
             user,
             callbackUrl,
@@ -321,27 +265,13 @@ export const callPGService = async (state, dispatch) => {
               window.location = redirectionUrl;
             }
   */
+          if (get(goToPaymentGateway, "Transaction.tenantId") == "pb.jalandhar" || get(goToPaymentGateway, "Transaction.tenantId") == "pb.testing") {
+            window.location = redirectionUrl;
+          }
+          else {
 
-          const selectedGateway = get(goToPaymentGateway, "Transaction.gateway", gateway);
+            displayRazorpay(goToPaymentGateway);
 
-          const gatewayName = (selectedGateway || "").toUpperCase();
-
-          if (
-            gatewayName.includes("CCAVENUE") ||
-            gatewayName.includes("CCAVANUE")
-          ) {
-              const link = document.createElement("a");
-              link.href = redirectionUrl;
-              link.target = "_self";
-              link.rel = "noreferrer";
-
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-          } else if (!gatewayName.includes("RAZORPAY")) {
-              window.location = redirectionUrl;
-          } else {
-              displayRazorpay(goToPaymentGateway);
           }
         }
       } catch (e) {
@@ -356,13 +286,12 @@ export const callPGService = async (state, dispatch) => {
         /*     // }else{
               moveToFailure(dispatch);
             }
- } */
+        */
       }
+
+
     }
-
-
   }
-
 };
 export const download = async (receiptQueryString, mode = "download", configKey = "consolidatedreceipt", state) => {
   if (state && process.env.REACT_APP_NAME === "Citizen" && configKey === "consolidatedreceipt") {
@@ -1308,7 +1237,7 @@ const callBackForPay = async (state, dispatch) => {
 
   //---------------- Create Receipt ------------------//
   if (isFormValid) {
-    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
+    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
     dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
     try {
       let response = await httpRequest(
@@ -1436,7 +1365,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["NOC_CEMP"],
     //   action: "PAY"
     // },
-    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? false : true
+    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? false : true
   },
   makePayment: {
     componentPath: "Button",
@@ -1475,7 +1404,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["CITIZEN"],
     //   action: "PAY"
     // },
-    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? true : false
+    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? true : false
   }
 });
 
@@ -1543,4 +1472,3 @@ async function displayRazorpay(getOrderData) {
   const paymentObject = new window.Razorpay(options);
   paymentObject.open();
 }
-
