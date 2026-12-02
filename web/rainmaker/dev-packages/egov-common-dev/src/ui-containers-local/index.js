@@ -28,6 +28,10 @@ const EstimateCardContainer = Loadable({
   loader: () => import("./EstimateCardContainer"),
   loading: () => <Loading />
 });
+const ConnectionOwnerDetailsContainer = Loadable({
+  loader: () => import("./ConnectionOwnerDetailsContainer"),
+  loading: () => <Loading />
+});
 const AutosuggestContainer = Loadable({
   loader: () => import("./AutosuggestContainer"),
   loading: () => <Loading />
@@ -59,6 +63,7 @@ export {
   CheckboxContainer,
   DownloadFileContainer,
   EstimateCardContainer,
+  ConnectionOwnerDetailsContainer,
   AutosuggestContainer,
   PaymentRedirectPage,
   ViewBreakupContainer,
