@@ -2,13 +2,16 @@ import {
     getCommonCard,
     getCommonContainer,
     getCommonHeader,
-    getCommonTitle
+    getCommonTitle,
+    getCommonGrayCard,
+    getCommonSubHeader
 } from "egov-ui-framework/ui-config/screens/specs/utils";
 import { handleScreenConfigurationFieldChange as handleField, prepareFinalObject, unMountScreen } from "egov-ui-framework/ui-redux/screen-configuration/actions";
 import { getQueryArg } from "egov-ui-framework/ui-utils/commons";
 import get from "lodash/get";
 import set from "lodash/set";
 import { generateBill, getBusinessServiceMdmsData, getCurrentFinancialYear } from "../utils";
+import { httpRequest } from "../../../../ui-utils/api";
 import "./pay.css";
 import AmountToBePaid from "./payResource/amount-to-be-paid";
 import capturePayerDetails from "./payResource/capture-payer-details";
@@ -18,9 +21,10 @@ import estimateDetails from "./payResource/estimate-details";
 import { footer } from "./payResource/footer";
 import g8Details from "./payResource/g8-details";
 import arrearsCard from "./payResource/arrears-details";
-let result = [];
-(JSON.parse(localStorage.getItem("user-info"))).roles.filter((item) => { result.push(item.code); });
-const values = result.includes("ESEWAEMP");
+const userInfo = JSON.parse(localStorage.getItem("user-info") || "null") || {};
+const userRoles = Array.isArray(userInfo.roles) ? userInfo.roles : [];
+const values = userRoles.some((item) => item.code === "ESEWAEMP");
+const isUcCowcessUser = userRoles[0] && userRoles[0].code === "UC_COWCESS_USER";
 export const getHeader = (state) => {
     const uiCommonPayConfig = get(state.screenConfiguration.preparedFinalObject, "commonPayInfo");
     let consumerCode = getQueryArg(window.location.href, "consumerCode");
@@ -50,6 +54,7 @@ const fetchBill = async (action, state, dispatch, consumerCode, tenantId, billBu
     await getBusinessServiceMdmsData(dispatch, tenantId);
 
     await generateBill(dispatch, consumerCode, tenantId, billBusinessService);
+    await fetchConnectionOwnerDetails(dispatch, consumerCode, tenantId, billBusinessService);
 
     let payload = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0].billDetails[0]");
     let totalAmount = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0]");
@@ -150,6 +155,64 @@ const fetchBill = async (action, state, dispatch, consumerCode, tenantId, billBu
     }
 };
 
+const fetchConnectionOwnerDetails = async (dispatch, consumerCode, tenantId, businessService) => {
+    const connectionServices = {
+        WS: {
+            endpoint: "/ws-services/wc/_search",
+            responseKey: "WaterConnection"
+        },
+        SW: {
+            endpoint: "/sw-services/swc/_search",
+            responseKey: "SewerageConnections"
+        }
+    };
+    const service = businessService === "WS" || businessService === "SW"
+        ? connectionServices[businessService]
+        : null;
+
+    if (!service) {
+        return;
+    }
+
+    dispatch(handleField(
+        "pay",
+        "components.div.children.formwizardFirstStep.children.paymentDetails.children.cardContent.children.connectionOwnerDetails",
+        "visible",
+        true
+    ));
+
+    try {
+        const query = [
+            { key: "tenantId", value: tenantId },
+            { key: "connectionNumber", value: consumerCode }
+        ];
+        const response = await httpRequest("post", service.endpoint, "_search", query);
+        const connection = get(response, `${service.responseKey}[0]`);
+        let property = {};
+
+        if (connection && connection.propertyId) {
+            const propertyResponse = await httpRequest(
+                "post",
+                "/property-services/property/_search",
+                "_search",
+                [
+                    { key: "tenantId", value: get(connection, "tenantId", tenantId) },
+                    { key: "propertyIds", value: connection.propertyId }
+                ]
+            );
+            property = get(propertyResponse, "Properties[0]", {});
+        }
+
+        dispatch(prepareFinalObject("connectionOwnerDetails", {
+            ...(connection || {}),
+            property
+        }));
+    } catch (error) {
+        console.error("Unable to load connection owner details", error);
+        dispatch(prepareFinalObject("connectionOwnerDetails", {}));
+    }
+};
+
 
 const screenConfig = {
     uiFramework: "material-ui",
@@ -211,13 +274,26 @@ const screenConfig = {
                                 ...arrearsCard,
                                 visible: false
                             },
+                            connectionOwnerDetails: {
+                                ...getCommonGrayCard({
+                                    header: getCommonSubHeader({
+                                        labelName: "Connection Owner Details"
+                                    }),
+                                    details: {
+                                        uiFramework: "custom-containers-local",
+                                        moduleName: "egov-common",
+                                        componentPath: "ConnectionOwnerDetailsContainer"
+                                    }
+                                }),
+                                visible: false
+                            },
                             AmountToBePaid: {
                                 ...AmountToBePaid,
                                 visible: false
                             },
-                            capturePaymentDetails: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? {} : capturePaymentDetails,
-                            capturePayerDetails: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? capturePayerDetails : {},
-                            g8Details: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? {} : g8Details
+                            capturePaymentDetails: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? {} : capturePaymentDetails,
+                            capturePayerDetails: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? capturePayerDetails : {},
+                            g8Details: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? {} : g8Details
                         })
                     }
                 },
