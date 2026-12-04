@@ -86,13 +86,14 @@ const checkAmount = (totalAmount, customAmount, businessService) => {
 
 
 export const callPGService = async (state, dispatch) => {
+
   const BusinessService = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0].businessService");
   var diffDays;
   var fireNocConsumerNumber;
   var fireNOCDetailslength;
   if (BusinessService.toUpperCase() == "FIRENOC") {
     var getdate = get(state, "screenConfiguration.preparedFinalObject.FireNOCs[0].auditDetails.createdTime");
-    
+
     var fireApplicationNo = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0].consumerCode");
     var tenantId = get(state, "screenConfiguration.preparedFinalObject.ReceiptTemp[0].Bill[0].tenantId");
     var queryObject = [
@@ -329,18 +330,18 @@ export const callPGService = async (state, dispatch) => {
             gatewayName.includes("CCAVENUE") ||
             gatewayName.includes("CCAVANUE")
           ) {
-              const link = document.createElement("a");
-              link.href = redirectionUrl;
-              link.target = "_self";
-              link.rel = "noreferrer";
+            const link = document.createElement("a");
+            link.href = redirectionUrl;
+            link.target = "_self";
+            link.rel = "noreferrer";
 
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
           } else if (!gatewayName.includes("RAZORPAY")) {
-              window.location = redirectionUrl;
+            window.location = redirectionUrl;
           } else {
-              displayRazorpay(goToPaymentGateway);
+            displayRazorpay(goToPaymentGateway);
           }
         }
       } catch (e) {
@@ -355,12 +356,13 @@ export const callPGService = async (state, dispatch) => {
         /*     // }else{
               moveToFailure(dispatch);
             }
-        */
+ } */
       }
-
-
     }
+
+
   }
+
 };
 export const download = async (receiptQueryString, mode = "download", configKey = "consolidatedreceipt", state) => {
   if (state && process.env.REACT_APP_NAME === "Citizen" && configKey === "consolidatedreceipt") {
@@ -702,7 +704,7 @@ export const download = async (receiptQueryString, mode = "download", configKey 
     }
 
     if (payloadReceiptDetails.Payments[0].paymentDetails[0].businessService == "WS.ONE_TIME_FEE" || payloadReceiptDetails.Payments[0].paymentDetails[0].businessService == "SW.ONE_TIME_FEE" || payloadReceiptDetails.Payments[0].paymentDetails[0].businessService == "WS" || payloadReceiptDetails.Payments[0].paymentDetails[0].businessService == "SW") {
-      
+
       let toTalAmountPaid = payloadReceiptDetails.Payments[0].totalAmountPaid;
 
 
@@ -867,7 +869,7 @@ export const download = async (receiptQueryString, mode = "download", configKey 
       payloadReceiptDetails.Payments[0].paymentDetails[0].bill.billDetails[0].additionalDetails = details;
       payloadReceiptDetails.Payments[0].paymentDetails[0].bill.billDetails[0].fromPeriod = from;
       payloadReceiptDetails.Payments[0].paymentDetails[0].bill.billDetails[0].toPeriod = to;
-      payloadReceiptDetails.Payments[0].validityYears = response.FireNOCs[0].fireNOCDetails.additionalDetail  ? response.FireNOCs[0].fireNOCDetails.additionalDetail.validityYears : 1;
+      payloadReceiptDetails.Payments[0].validityYears = response.FireNOCs[0].fireNOCDetails.additionalDetail ? response.FireNOCs[0].fireNOCDetails.additionalDetail.validityYears : 1;
 
     }
     const queryStr = [
@@ -1541,4 +1543,3 @@ async function displayRazorpay(getOrderData) {
   const paymentObject = new window.Razorpay(options);
   paymentObject.open();
 }
-

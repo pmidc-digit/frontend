@@ -189,7 +189,14 @@ export const lSRemoveItem = (key) => {
 
 // get tenantId for Employee/Citizen
 export const getTenantIdCommon = () => {
-  return process.env.REACT_APP_NAME === "Citizen" ? JSON.parse(getUserInfo()).permanentCity : getTenantId();
+  //return process.env.REACT_APP_NAME === "Citizen" ? JSON.parse(getUserInfo()).permanentCity : getTenantId();
+  if (process.env.REACT_APP_NAME !== "Citizen") {
+    return getTenantId();
+  }
+
+  const userInfo = getUserInfo();
+  const citizenInfo = userInfo ? JSON.parse(userInfo) : null;
+  return citizenInfo && citizenInfo.permanentCity ? citizenInfo.permanentCity : getTenantId();
 }
 
 
