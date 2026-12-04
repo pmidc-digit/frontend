@@ -8,15 +8,14 @@ import get from "lodash/get";
 import set from "lodash/set";
 import { httpRequest } from "egov-ui-framework/ui-utils/api";
 import { convertDateToEpoch, ifUserRoleExists, validateFields } from "../../utils";
-import { paybuttonJsonpath, getPaymentScreenName } from "./constants";
+import { paybuttonJsonpath } from "./constants";
 import { convertEpochToDate, getTranslatedLabel } from "../../utils";
 import { downloadReceiptFromFilestoreID } from "../../../../../ui-utils/commons";
 import "./index.css";
 import { toggleSpinner } from "egov-ui-framework/ui-redux/screen-configuration/actions";
-const userInfo = JSON.parse(localStorage.getItem("user-info") || "null") || {};
-const userRoles = Array.isArray(userInfo.roles) ? userInfo.roles : [];
-const values = userRoles.some((item) => item.code === "ESEWAEMP");
-const isUcCowcessUser = userRoles[0] && userRoles[0].code === "UC_COWCESS_USER";
+let result = [];
+(JSON.parse(localStorage.getItem("user-info"))).roles.filter((item) => { result.push(item.code); });
+const values = result.includes("ESEWAEMP");
 const PAYMENTSEARCH = {
   GET: {
     URL: "/collection-services/payments/",
@@ -242,10 +241,9 @@ export const callPGService = async (state, dispatch) => {
         amountPaid: amtToPay
       });
 
-      // const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
-      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
+      const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
       try {
-        dispatch(handleField(getPaymentScreenName(), buttonJsonpath, "props.disabled", true));
+        dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
         const requestBody = {
           Transaction: {
             tenantId,
@@ -347,7 +345,7 @@ export const callPGService = async (state, dispatch) => {
           }
         }
       } catch (e) {
-        dispatch(handleField(getPaymentScreenName(), buttonJsonpath, "props.disabled", false));
+        dispatch(handleField("pay", buttonJsonpath, "props.disabled", false));
         dispatch(
           toggleSnackbar(
             true,
@@ -1310,9 +1308,8 @@ const callBackForPay = async (state, dispatch) => {
 
   //---------------- Create Receipt ------------------//
   if (isFormValid) {
-    // const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
-    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? "makePayment" : "generateReceipt"}`;
-    dispatch(handleField(getPaymentScreenName(), buttonJsonpath, "props.disabled", true));
+    const buttonJsonpath = paybuttonJsonpath + `${(process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? "makePayment" : "generateReceipt"}`;
+    dispatch(handleField("pay", buttonJsonpath, "props.disabled", true));
     try {
       let response = await httpRequest(
         "post",
@@ -1367,7 +1364,7 @@ const callBackForPay = async (state, dispatch) => {
       );
     } catch (e) {
 
-      dispatch(handleField(getPaymentScreenName(), buttonJsonpath, "props.disabled", false));
+      dispatch(handleField("pay", buttonJsonpath, "props.disabled", false));
       dispatch(
         toggleSnackbar(
           true,
@@ -1439,8 +1436,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["NOC_CEMP"],
     //   action: "PAY"
     // },
-    // visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? false : true
-    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? false : true
+    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? false : true
   },
   makePayment: {
     componentPath: "Button",
@@ -1479,8 +1475,7 @@ export const footer = getCommonApplyFooter({
     //   roles: ["CITIZEN"],
     //   action: "PAY"
     // },
-    //  visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? true : false
-    visible: (process.env.REACT_APP_NAME === "Citizen" || isUcCowcessUser || values) ? true : false
+    visible: (process.env.REACT_APP_NAME === "Citizen" || (((JSON.parse(localStorage.getItem("user-info"))).roles[0].code) === "UC_COWCESS_USER") || values == true) ? true : false
   }
 });
 
@@ -1548,4 +1543,3 @@ async function displayRazorpay(getOrderData) {
   const paymentObject = new window.Razorpay(options);
   paymentObject.open();
 }
-
