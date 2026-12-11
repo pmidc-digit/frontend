@@ -7,6 +7,82 @@ import { validateFields } from "../../utils";
 import { convertDateToEpoch, convertEpochToDate, resetFieldsForGenerateBills, resetFieldsForSearchBills } from "../../utils/index";
 import { httpRequest } from "../../../../../ui-utils";
 
+export const fetchBillSchedulerStatuses = async (state, dispatch) => {
+  const tenantId = getTenantIdCommon();
+  const selectedType = get(state, "screenConfiguration.preparedFinalObject.generateBillScreen.transactionType");
+  const generatedType = get(state, "screenConfiguration.preparedFinalObject.createBillResponse[0].transactionType");
+  const targetLocality = String(
+    get(state, "screenConfiguration.preparedFinalObject.createBillResponse[0].locality") ||
+    get(state, "screenConfiguration.preparedFinalObject.generateBillScreen.mohallaData", "") || ""
+  ).trim();
+  const selectedService =
+    selectedType === "Water" || selectedType === "WS"
+      ? "WS"
+      : selectedType === "Sewerage" || selectedType === "SW"
+        ? "SW"
+        : generatedType;
+  const transactionType = selectedService === "WS" || selectedService === "SW"
+    ? selectedService
+    : null;
+  const endpoint = transactionType === "SW"
+    ? "/sw-calculator/seweragecharges/scheduler/_statusSearch"
+    : transactionType === "WS"
+      ? "/ws-calculator/watercharges/scheduler/_statusSearch"
+      : null;
+
+  dispatch(prepareFinalObject("billSchedulerStatuses", []));
+  dispatch(prepareFinalObject("eodbDialog", {
+    open: true,
+    loading: true,
+    error: "",
+    locality: targetLocality
+  }));
+
+  try {
+    if (!endpoint) {
+      throw new Error("Select Water or Sewerage before viewing bill generation details.");
+    }
+    if (!targetLocality) {
+      throw new Error("No locality was found for this bill generation.");
+    }
+
+    const response = await httpRequest(
+      "post",
+      endpoint,
+      "_statusSearch",
+      [{ key: "tenantId", value: tenantId }],
+      {}
+    );
+
+    if (!response || !Array.isArray(response.billSchedulerStatuses)) {
+      throw new Error("The bill scheduler status response was invalid.");
+    }
+
+    const normalizeLocality = value => String(value || "").trim().toLowerCase();
+    const normalizedTargetLocality = normalizeLocality(targetLocality);
+    const filteredStatuses = response.billSchedulerStatuses.filter(status =>
+      [status.locality, status.group].some(
+        value => normalizeLocality(value) === normalizedTargetLocality
+      )
+    );
+
+    dispatch(prepareFinalObject("billSchedulerStatuses", filteredStatuses));
+    dispatch(prepareFinalObject("eodbDialog", {
+      open: true,
+      loading: false,
+      error: "",
+      locality: targetLocality
+    }));
+  } catch (error) {
+    dispatch(prepareFinalObject("eodbDialog", {
+      open: true,
+      loading: false,
+      error: error.message || "Unable to load bill generation details.",
+      locality: targetLocality
+    }));
+  }
+};
+
 export const generateBillApiCall = async (state, dispatch) => {
   // showHideApplicationTable(false, dispatch);
   // showHideConnectionTable(false, dispatch);
@@ -22,20 +98,13 @@ export const generateBillApiCall = async (state, dispatch) => {
     if (Object.values(generateBillScreenObject).length <= 1) {
       dispatch(toggleSnackbar(true, { labelName: "Please provide the connection type and mohalla code for generate bill", label: "Please provide the connection type and mohalla code for generate bill" }, "warning"));
     }
+    // else if ((generateBillScreenObject["mohallaData"] === undefined || generateBillScreenObject["mohallaData"].length === 0 || generateBillScreenObject["batch"] === undefined || generateBillScreenObject["batch"].length === 0) &&
+    //   generateBillScreenObject["transactionType"] !== undefined && generateBillScreenObject["transactionType"].length !== 0) {
+    //   dispatch(toggleSnackbar(true, { labelName: "Please select the details", label: "choose the Value" }, "warning"));
+    // }
     else {
+
       let batchtypechk = get(state.screenConfiguration.preparedFinalObject.generateBillScreen, "batchtype", {});
-      if (batchtypechk == "Locality" && (!generateBillScreenObject["mohallaData"] || generateBillScreenObject["mohallaData"].length === 0)) {
-        dispatch(toggleSnackbar(true, { labelName: "Please select Locality", label: "Please select Locality" }, "warning"));
-        return;
-      }
-      if (batchtypechk == "Batch" && (!generateBillScreenObject["batch"] || generateBillScreenObject["batch"].length === 0)) {
-        dispatch(toggleSnackbar(true, { labelName: "Please select Batch", label: "Please select Batch" }, "warning"));
-        return;
-      }
-      if (batchtypechk == "Group" && (!generateBillScreenObject["groUp"] || generateBillScreenObject["groUp"].length === 0)) {
-        dispatch(toggleSnackbar(true, { labelName: "Please select Group", label: "Please select Group" }, "warning"));
-        return;
-      }
       if (batchtypechk == "Locality") {
         // var mohallaDataCode = generateBillScreenObject["mohallaData"].substring(
         //   generateBillScreenObject["mohallaData"].lastIndexOf("(") + 1,
@@ -133,7 +202,6 @@ export const generateBillApiCall = async (state, dispatch) => {
         let locality, billingcycleStartdate, billingcycleEnddate, status, tenantId, billGenerationDate;
 
         response.billScheduler.map((element, index) => {
-          console.log(element ,"element")
           transactionType = element.transactionType;
           locality = element.locality ? element.locality : element.grup;
           billingcycleStartdate = convertEpochToDate(element.billingcycleStartdate);
@@ -198,15 +266,11 @@ export const searchBillApiCall = async (state, dispatch) => {
 
       dispatch(toggleSnackbar(true, { labelName: "Please provide the connection type and mohalla code for search bill", label: "Please provide the connection type and mohalla code for search bill" }, "warning"));
     }
-    else if ((searchBillScreenObject["mohallaData"] === undefined || searchBillScreenObject["mohallaData"].length === 0) &&
-      searchBillScreenObject["transactionType"] !== undefined && searchBillScreenObject["transactionType"].length !== 0) {
+    // else if ((searchBillScreenObject["mohallaData"] === undefined || searchBillScreenObject["mohallaData"].length === 0) &&
+    //   searchBillScreenObject["transactionType"] !== undefined && searchBillScreenObject["transactionType"].length !== 0) {
 
-      dispatch(toggleSnackbar(true, { labelName: "Please select the details", label: "choose the Value" }, "warning"));
-    } else if ((searchBillScreenObject["batch"] === undefined || searchBillScreenObject["batch"].length === 0) &&
-      searchBillScreenObject["transactionType"] !== undefined && searchBillScreenObject["transactionType"].length !== 0) {
-
-      dispatch(toggleSnackbar(true, { labelName: "Please select Batch", label: "choose the Value Batch" }, "warning"));
-    }
+    //   dispatch(toggleSnackbar(true, { labelName: "Please select the details", label: "choose the Value" }, "warning"));
+    // }
     // let groupdata = get(state.screenConfiguration.preparedFinalObject.generateBillScreen, "groUp", {});
     else if (batchtypechk == "Group" || batchtypechk == "Batch") {
       let groupdataa = get(state.screenConfiguration.preparedFinalObject.generateBillScreen, "groUp", {});
@@ -336,7 +400,7 @@ export const searchBillApiCall = async (state, dispatch) => {
 
         let searchBillArray = [];
         let billRow = null;
-        let locality, billingcycleStartdate, billingcycleEnddate, status, tenantId, billformDate, billGenerationDate;
+        let locality, billingcycleStartdate, billingcycleEnddate, status, tenantId, billformDate;
         let recourdcount = response.billScheduler.length;
         response.billScheduler.map((element, index) => {
           transactionType = element.transactionType;
@@ -346,7 +410,6 @@ export const searchBillApiCall = async (state, dispatch) => {
           billingcycleEnddate = convertEpochToDate(element.billingcycleEnddate);
           status = element.status;
           tenantId = element.tenantId;
-          billGenerationDate = element.auditDetails && element.auditDetails.createdTime ? convertEpochToDate(element.auditDetails.createdTime) : "NA";
           billRow = {
             "transactionType": transactionType,
             "locality": locality,
@@ -356,8 +419,7 @@ export const searchBillApiCall = async (state, dispatch) => {
             "tenantId": tenantId,
             "recordcount": recourdcount,
             "service": servicety,
-            "billformDate" : billformDate,
-            "billGenerationDate": billGenerationDate
+            "billformDate": billformDate
           };
           searchBillArray.push(billRow);
         });
@@ -740,4 +802,3 @@ const showApplicationResults = (connections, dispatch) => {
   ));
   showHideApplicationTable(true, dispatch);
 }
-

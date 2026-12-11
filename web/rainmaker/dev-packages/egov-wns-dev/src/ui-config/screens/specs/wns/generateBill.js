@@ -3,7 +3,7 @@ import { showSearches } from "./generateBillResource/billTabs";
 import { viewCreateBill } from "./generateBillResource/viewCreateBills";
 import { createBill } from "./generateBillResource/createBill";
 import { getTenantIdCommon } from "egov-ui-kit/utils/localStorageUtils";
-import { prepareFinalObject,unMountScreen } from "egov-ui-framework/ui-redux/screen-configuration/actions";
+import { prepareFinalObject, unMountScreen } from "egov-ui-framework/ui-redux/screen-configuration/actions";
 import "./index.css";
 import { getRequiredDocData, showHideAdhocPopup } from "egov-ui-framework/ui-utils/commons";
 import { getTenantId } from "egov-ui-kit/utils/localStorageUtils";
@@ -16,7 +16,7 @@ const getMDMSData = (action, dispatch) => {
       moduleName: "ws-services-masters",
       masterDetails: [
         { name: "Documents" }
-      ] 
+      ]
     }
   ]
   try {
@@ -26,10 +26,10 @@ const getMDMSData = (action, dispatch) => {
   }
 };
 
-const getMhollaData = async(dispatch)=>{
+const getMhollaData = async (dispatch) => {
   const queryObject = [
     { key: "tenantId", value: localStorage.getItem('tenant-id') },
-     
+
   ];
   let response = await httpRequest(
     "post",
@@ -39,44 +39,44 @@ const getMhollaData = async(dispatch)=>{
     {}
   );
   let mohallaDataArray = [];
-  let mohallaDataRow=null;
+  let mohallaDataRow = null;
   let name;
-  response.TenantBoundary[0].boundary.map((element,index) => {
-    name = element.name + "( "+element.code+" )";
-   // code=element.code;
-    mohallaDataRow={"code":name};
-   mohallaDataArray.push(mohallaDataRow);
-  
- });
- 
- dispatch(prepareFinalObject("mohallaData", mohallaDataArray));
+  response.TenantBoundary[0].boundary.map((element, index) => {
+    name = element.name + "( " + element.code + " )";
+    // code=element.code;
+    mohallaDataRow = { "code": name };
+    mohallaDataArray.push(mohallaDataRow);
+
+  });
+
+  dispatch(prepareFinalObject("mohallaData", mohallaDataArray));
 }
 
-const getMDMSAppType =async (dispatch) => {
+const getMDMSAppType = async (dispatch) => {
   // getMDMS data for ApplicationType
-    let mdmsBody = {
-      MdmsCriteria: {
-        tenantId: commonConfig.tenantId,
-        moduleDetails: [
-         {
-            moduleName: "ws-services-masters", masterDetails: [
-              { name: "ApplicationType" }
-            ]
-          }
-        ]
-      }
-    };
-    try {
-      let applicationType = [];
-      let payload = null;
-       payload = await httpRequest("post", "/egov-mdms-service/v1/_search", "_search", [], mdmsBody);       
-        if(payload && payload.MdmsRes['ws-services-masters'] && payload.MdmsRes['ws-services-masters'].ApplicationType !== undefined){
-          payload.MdmsRes['ws-services-masters'].ApplicationType.forEach(obj => applicationType.push({ code: obj.code.replace(/_/g,' '), name: obj.name, businessService:obj.businessService}));          
-          applicationType.forEach(type=>getBusinessService(type.businessService,dispatch))
-          dispatch(prepareFinalObject("applyScreenMdmsData.searchScreen.applicationType", applicationType));
+  let mdmsBody = {
+    MdmsCriteria: {
+      tenantId: commonConfig.tenantId,
+      moduleDetails: [
+        {
+          moduleName: "ws-services-masters", masterDetails: [
+            { name: "ApplicationType" }
+          ]
         }
-    } catch (e) { console.log(e); }
-  }
+      ]
+    }
+  };
+  try {
+    let applicationType = [];
+    let payload = null;
+    payload = await httpRequest("post", "/egov-mdms-service/v1/_search", "_search", [], mdmsBody);
+    if (payload && payload.MdmsRes['ws-services-masters'] && payload.MdmsRes['ws-services-masters'].ApplicationType !== undefined) {
+      payload.MdmsRes['ws-services-masters'].ApplicationType.forEach(obj => applicationType.push({ code: obj.code.replace(/_/g, ' '), name: obj.name, businessService: obj.businessService }));
+      applicationType.forEach(type => getBusinessService(type.businessService, dispatch))
+      dispatch(prepareFinalObject("applyScreenMdmsData.searchScreen.applicationType", applicationType));
+    }
+  } catch (e) { console.log(e); }
+}
 
 const header = getCommonHeader({
   labelKey: "WS_GENERATE_BILL_SUB_HEADER"
@@ -85,37 +85,37 @@ const header = getCommonHeader({
 
 export const getMdmsTenantsData = async (dispatch) => {
   let mdmsBody = {
-      MdmsCriteria: {
-          tenantId: commonConfig.tenantId,
-          moduleDetails: [
-              {
-                  moduleName: "tenant",
-                  masterDetails: [
-                      {
-                          name: "tenants"
-                      },
-                      { 
-                        name: "citymodule" 
-                      }
-                  ]
-              },
+    MdmsCriteria: {
+      tenantId: commonConfig.tenantId,
+      moduleDetails: [
+        {
+          moduleName: "tenant",
+          masterDetails: [
+            {
+              name: "tenants"
+            },
+            {
+              name: "citymodule"
+            }
           ]
-      }
+        },
+      ]
+    }
   };
   try {
-      let payload = null;
-      payload = await httpRequest(
-          "post",
-          "/egov-mdms-service/v1/_search",
-          "_search",
-          [],
-          mdmsBody
-      );
-      payload.MdmsRes.tenant.tenants = payload.MdmsRes.tenant.citymodule[1].tenants;
-      dispatch(prepareFinalObject("applyScreenMdmsData.tenant", payload.MdmsRes.tenant));
+    let payload = null;
+    payload = await httpRequest(
+      "post",
+      "/egov-mdms-service/v1/_search",
+      "_search",
+      [],
+      mdmsBody
+    );
+    payload.MdmsRes.tenant.tenants = payload.MdmsRes.tenant.citymodule[1].tenants;
+    dispatch(prepareFinalObject("applyScreenMdmsData.tenant", payload.MdmsRes.tenant));
 
   } catch (e) {
-      console.log(e);
+    console.log(e);
   }
 };
 
@@ -131,10 +131,11 @@ const generateBill = {
     getMdmsTenantsData(dispatch);
     getMhollaData(dispatch);
     dispatch(prepareFinalObject("searchConnection.tenantId", getTenantIdCommon()));
-    dispatch(prepareFinalObject('generateBillScreen',{}))
-    dispatch(prepareFinalObject('searchBillScreen',{}))
-   // resetFieldsForGenerateBills(state, dispatch);
-   // resetFieldsForSearchBills(state, dispatch);
+    dispatch(prepareFinalObject('generateBillScreen', {}))
+    dispatch(prepareFinalObject('searchBillScreen', {}))
+    dispatch(prepareFinalObject("eodbDialog", { open: false }));
+    // resetFieldsForGenerateBills(state, dispatch);
+    // resetFieldsForSearchBills(state, dispatch);
     dispatch(prepareFinalObject("currentTab", "CREATE_BILL"));
 
 
@@ -161,7 +162,7 @@ const generateBill = {
               },
               ...header
             },
-            
+
           },
           children: {
             header1: {
@@ -171,32 +172,29 @@ const generateBill = {
               },
               ...header
             },
-            
+
           }
 
         },
-        
 
 
 
-     
+
+
         showSearches,
         breakAfterSearch: getBreak(),
         createBill,
         viewCreateBill,
-   //     searchBill,
+        //     searchBill,
       }
     },
-    adhocDialog: {
-      uiFramework: "custom-containers",
-      componentPath: "DialogContainer",
+    eodbDialog: {
+      uiFramework: "custom-containers-local",
+      moduleName: "egov-wns",
+      componentPath: "EodbDialogContainer",
       props: {
         open: false,
-        maxWidth: false,
-        screenKey: "search"
-      },
-      children: {
-        popup: {}
+        screenKey: "generateBill"
       }
     }
   }
