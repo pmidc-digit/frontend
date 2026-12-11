@@ -133,6 +133,7 @@ const generateBill = {
     dispatch(prepareFinalObject("searchConnection.tenantId", getTenantIdCommon()));
     dispatch(prepareFinalObject('generateBillScreen',{}))
     dispatch(prepareFinalObject('searchBillScreen',{}))
+    dispatch(prepareFinalObject("eodbDialog", { open: false }));
    // resetFieldsForGenerateBills(state, dispatch);
    // resetFieldsForSearchBills(state, dispatch);
     dispatch(prepareFinalObject("currentTab", "CREATE_BILL"));
@@ -187,16 +188,13 @@ const generateBill = {
    //     searchBill,
       }
     },
-    adhocDialog: {
-      uiFramework: "custom-containers",
-      componentPath: "DialogContainer",
+    eodbDialog: {
+      uiFramework: "custom-containers-local",
+      moduleName: "egov-wns",
+      componentPath: "EodbDialogContainer",
       props: {
         open: false,
-        maxWidth: false,
-        screenKey: "search"
-      },
-      children: {
-        popup: {}
+        screenKey: "generateBill"
       }
     }
   }

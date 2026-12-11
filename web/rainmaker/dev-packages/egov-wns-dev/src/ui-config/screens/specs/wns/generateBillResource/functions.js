@@ -7,6 +7,82 @@ import { validateFields } from "../../utils";
 import { convertDateToEpoch, convertEpochToDate, resetFieldsForGenerateBills, resetFieldsForSearchBills } from "../../utils/index";
 import { httpRequest } from "../../../../../ui-utils";
 
+export const fetchBillSchedulerStatuses = async (state, dispatch) => {
+  const tenantId = getTenantIdCommon();
+  const selectedType = get(state, "screenConfiguration.preparedFinalObject.generateBillScreen.transactionType");
+  const generatedType = get(state, "screenConfiguration.preparedFinalObject.createBillResponse[0].transactionType");
+  const targetLocality = String(
+    get(state, "screenConfiguration.preparedFinalObject.createBillResponse[0].locality") ||
+    get(state, "screenConfiguration.preparedFinalObject.generateBillScreen.mohallaData", "") || ""
+  ).trim();
+  const selectedService =
+    selectedType === "Water" || selectedType === "WS"
+      ? "WS"
+      : selectedType === "Sewerage" || selectedType === "SW"
+        ? "SW"
+        : generatedType;
+  const transactionType = selectedService === "WS" || selectedService === "SW"
+    ? selectedService
+    : null;
+  const endpoint = transactionType === "SW"
+    ? "/sw-calculator/seweragecharges/scheduler/_statusSearch"
+    : transactionType === "WS"
+      ? "/ws-calculator/watercharges/scheduler/_statusSearch"
+      : null;
+
+  dispatch(prepareFinalObject("billSchedulerStatuses", []));
+  dispatch(prepareFinalObject("eodbDialog", {
+    open: true,
+    loading: true,
+    error: "",
+    locality: targetLocality
+  }));
+
+  try {
+    if (!endpoint) {
+      throw new Error("Select Water or Sewerage before viewing bill generation details.");
+    }
+    if (!targetLocality) {
+      throw new Error("No locality was found for this bill generation.");
+    }
+
+    const response = await httpRequest(
+      "post",
+      endpoint,
+      "_statusSearch",
+      [{ key: "tenantId", value: tenantId }],
+      {}
+    );
+
+    if (!response || !Array.isArray(response.billSchedulerStatuses)) {
+      throw new Error("The bill scheduler status response was invalid.");
+    }
+
+    const normalizeLocality = value => String(value || "").trim().toLowerCase();
+    const normalizedTargetLocality = normalizeLocality(targetLocality);
+    const filteredStatuses = response.billSchedulerStatuses.filter(status =>
+      [status.locality, status.group].some(
+        value => normalizeLocality(value) === normalizedTargetLocality
+      )
+    );
+
+    dispatch(prepareFinalObject("billSchedulerStatuses", filteredStatuses));
+    dispatch(prepareFinalObject("eodbDialog", {
+      open: true,
+      loading: false,
+      error: "",
+      locality: targetLocality
+    }));
+  } catch (error) {
+    dispatch(prepareFinalObject("eodbDialog", {
+      open: true,
+      loading: false,
+      error: error.message || "Unable to load bill generation details.",
+      locality: targetLocality
+    }));
+  }
+};
+
 export const generateBillApiCall = async (state, dispatch) => {
   // showHideApplicationTable(false, dispatch);
   // showHideConnectionTable(false, dispatch);
