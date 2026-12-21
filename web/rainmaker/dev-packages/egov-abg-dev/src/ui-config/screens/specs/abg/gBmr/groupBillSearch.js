@@ -126,7 +126,7 @@ export const abgSearchCard = getCommonCard({
           sm: 4
         },
         jsonPath: "searchCriteria.locality",
-        required: true,
+        required: false,
         props: {
           className: "autocomplete-dropdown",
           label: {
@@ -140,26 +140,26 @@ export const abgSearchCard = getCommonCard({
           jsonPath: "searchCriteria.locality",
           sourceJsonPath: "searchScreenMdmsData.localities",
           labelsFromLocalisation: true,
-          required: true,
+          required: false,
           isClearable: true,
         }
       },
-      // consumerId: getTextField({
-      //   label: {
-      //     labelName: "Consumer ID",
-      //     labelKey: "ABG_CONSUMER_ID_LABEL"
-      //   },
-      //   placeholder: {
-      //     labelName: "Enter Consumer ID",
-      //     labelKey: "ABG_CONSUMER_ID_PLACEHOLDER"
-      //   },
-      //   gridDefination: {
-      //     xs: 12,
-      //     sm: 4
-      //   },
-      //   required: false,
-      //   jsonPath: "searchCriteria.consumerCode"
-      // })
+      consumerId: getTextField({
+        label: {
+          labelName: "Consumer ID",
+          labelKey: "ABG_CONSUMER_ID_LABEL"
+        },
+        placeholder: {
+          labelName: "Enter Consumer ID",
+          labelKey: "ABG_CONSUMER_ID_PLACEHOLDER"
+        },
+        gridDefination: {
+          xs: 12,
+          sm: 4
+        },
+        required: false,
+        jsonPath: "searchCriteria.connectionNos"
+      })
 
     },
     {
@@ -245,5 +245,3 @@ export const abgSearchCard = getCommonCard({
     })
   })
 });
-
-

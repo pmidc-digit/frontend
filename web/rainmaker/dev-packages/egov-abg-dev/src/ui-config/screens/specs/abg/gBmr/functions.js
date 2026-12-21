@@ -18,7 +18,7 @@ import { loadUlbLogo } from "../../utils/receiptTransformer";
 
 // const tenantId = getTenantId();
 const tenantId = getTenantId();
-export const updatesingleReading = async (consumerId, lastReading, currentReadingRaw, currentReading, billingPeriod, status, readingDate, lastReadingDate, tenantId, dispatch) => {
+export const updatesingleReading = async (consumerId, lastReading, currentReadingRaw, currentReading, billingPeriod, status, readingDate, lastReadingDate, tenantId, oldConnectionNo = null, state = null, dispatch = null) => {
 
   const payload = {
     meterReadingslist: [
@@ -28,14 +28,14 @@ export const updatesingleReading = async (consumerId, lastReading, currentReadin
         billingPeriod: billingPeriod,
         meterStatus: status,
         connectionNo: consumerId,
+        oldConnectionNo: oldConnectionNo || "-",
         lastReading: lastReading,
         lastReadingDate: lastReadingDate,
         tenantId: tenantId,
-        generateDemand: true
+        generateDemand: true,
+        isBulkMeter: lastReading > 10000 ? true : false
       }
     ]
-
-
   };
   try {
     if (dispatch) {
@@ -43,22 +43,23 @@ export const updatesingleReading = async (consumerId, lastReading, currentReadin
     }
     const url = "/ws-calculator/meterConnection/_createmultiple";
 
-
     const response = await httpRequest("post", url, "_update", [], payload);
 
     if (dispatch) {
       dispatch(toggleSpinner(false));
     }
-    dispatch(
-      toggleSnackbar(
-        true,
-        {
-          labelName: "Bulk update successful",
-          labelKey: "ABG_BULK_UPDATE_SUCCESS"
-        },
-        "success"
-      )
-    );
+    if (dispatch) {
+      dispatch(
+        toggleSnackbar(
+          true,
+          {
+            labelName: "Bulk update successful",
+            labelKey: "ABG_BULK_UPDATE_SUCCESS"
+          },
+          "success"
+        )
+      );
+    }
     return response;
   } catch (e) {
     if (dispatch) {
@@ -72,7 +73,9 @@ export const updatesingleReading = async (consumerId, lastReading, currentReadin
 export const searchApiCall = async (state, dispatch) => {
 
   showHideTable(false, dispatch);
+  showHideUpdateAllButton(false, dispatch);
   //showHideMergeButton(false, dispatch);
+
   let searchScreenObject = get(
     state.screenConfiguration.preparedFinalObject,
     "searchCriteria",
@@ -92,151 +95,192 @@ export const searchApiCall = async (state, dispatch) => {
     "bulkmeterreading"
   );
 
-  if (!(isSearchBoxFirstRowValid && isSearchBoxSecondRowValid)) {
+  const consumerId = (searchScreenObject.connectionNos || "").trim();
+  if (!searchScreenObject.locality && !consumerId) {
     dispatch(
       toggleSnackbar(
         true,
         {
-          labelName: "Please fill at least one field to start search",
+          labelName: "Enter a Consumer ID or select a Location/Mohalla to search",
           labelKey: "ABG_SEARCH_SELECT_AT_LEAST_ONE_TOAST_MESSAGE"
         },
         "warning"
       )
     );
-  } else if (
-    Object.keys(searchScreenObject).length == 0 ||
-    Object.values(searchScreenObject).every(x => x === "")
-  ) {
-    dispatch(
-      toggleSnackbar(
-        true,
-        {
-          labelName: "Please fill at least one field to start search",
-          labelKey: "ABG_SEARCH_SELECT_AT_LEAST_ONE_TOAST_MESSAGE"
-        },
-        "warning"
-      )
-    );
-  } else {
-    for (var key in searchScreenObject) {
-      if (
-        searchScreenObject.hasOwnProperty(key) &&
-        searchScreenObject[key] === ""
-      ) {
-        delete searchScreenObject[key];
-      }
-    }
-    let serviceObject = get(
-      state.screenConfiguration.preparedFinalObject,
-      "searchScreenMdmsData.BillingService.BusinessService"
-    ).filter(item => item.code === searchScreenObject.businesService);
+    return;
+  }
 
-    searchScreenObject.url = serviceObject && serviceObject[0] && serviceObject[0].billGineiURL;
-    searchScreenObject.tenantId = process.env.REACT_APP_NAME === "Employee" ? getTenantId() : JSON.parse(getUserInfo()).permanentCity;
-    const getGroupBillSearch = async (dispatch, searchScreenObject) => {
+  // if (!(isSearchBoxFirstRowValid && isSearchBoxSecondRowValid)) {
+  //   dispatch(
+  //     toggleSnackbar(
+  //       true,
+  //       {
+  //         labelName: "Please fill at least one field to start search",
+  //         labelKey: "ABG_SEARCH_SELECT_AT_LEAST_ONE_TOAST_MESSAGE"
+  //       },
+  //       "warning"
+  //     )
+  //   );
+  // }
+  // else if (
+  //   Object.keys(searchScreenObject).length == 0 ||
+  //   Object.values(searchScreenObject).every(x => x === "")
+  // ) {
+  //   dispatch(
+  //     toggleSnackbar(
+  //       true,
+  //       {
+  //         labelName: "Please fill at least one field to start search",
+  //         labelKey: "ABG_SEARCH_SELECT_AT_LEAST_ONE_TOAST_MESSAGE"
+  //       },
+  //       "warning"
+  //     )
+  //   );
+  // }
 
-      try {
-        dispatch(toggleSpinner(true));
-        const requestBody = {
-          tenantId: searchScreenObject.tenantId || tenantId,
-          locality: searchScreenObject.locality || "",
-          offset: searchScreenObject.offset !== undefined ? searchScreenObject.offset : 0
-        };
-        const url = `ws-calculator/meterConnection/_searchV2?tenantId=${encodeURIComponent(requestBody.tenantId)}&locality=${encodeURIComponent(requestBody.locality)}&offset=${encodeURIComponent(requestBody.offset)}`;
-        const response = await httpRequest("post", url, "_searchV2", []);
-        // dispatch(toggleSpinner(false));
-        // return response;
-
-        const bills = (response && response.bulkMeterReadings) || [];
-        dispatch(
-          prepareFinalObject("searchScreenMdmsData.bulkMeterReadings", bills)
-        );
-        dispatch(toggleSpinner(false));
-        return response;
-      } catch (error) {
-        dispatch(toggleSpinner(false));
-        dispatch(
-          toggleSnackbar(
-            true,
-            { labelName: error.message || "Something went wrong", labelKey: error.message || "ERROR" },
-            "error"
-          )
-        );
-        return {};
-      }
-
-
-    };
-    const responseFromAPI = await getGroupBillSearch(dispatch, searchScreenObject);
-
-
-    const bills = (responseFromAPI && responseFromAPI.bulkMeterReadings) || [];
-    dispatch(
-      prepareFinalObject("searchScreenMdmsData.billSearchResponse", bills)
-    );
-    const response = [];
-    for (let i = 0; i < bills.length; i++) {
-
-      response.push({
-        connectionNo: get(bills[i], "connectionNo"),
-
-        lastReading: get(bills[i], "currentReading"),
-        // currentReading may come from API (per consumer). Use existing field if present.
-        currentReading: get(bills[i], "currentReading") || "",
-        currentReadingDate: get(bills[i], "currentReadingDate"),
-        billingPeriod: get(bills[i], "billingPeriod"),
-        meterStatus: get(bills[i], "meterStatus"),
-        usageCategory: get(bills[i], "usageCategory") || "",
-        tenantId: tenantId
-      })
-
-    }
-    try {
-      let data = response.map(item => ({
-        ["Consumer ID"]: item.connectionNo || "-",
-        ["Usage Category"]: item.usageCategory || "-",
-        // last confirmed reading from system
-        ["Last Reading"]: item.currentReading || "-",
-
-        // user will enter these for bulk update; keep empty initially
-        ["New Reading(in KL)"]: "",
-        ["New Reading Date"]: "",
-
-        // existing reading date from system
-        ["Current Reading Date"]:
-          convertEpochToDate(item.currentReadingDate) || "-",
-        ["Billing Period"]: item.billingPeriod || "-",
-        ["Status"]: item.meterStatus || "-",
-
-        ["TENANT_ID"]: item.tenantId
-      }));
-      dispatch(
-        handleField(
-          "bulkmeterreading",
-          "components.div.children.searchResults",
-          "props.data",
-          data
-        )
-      );
-      dispatch(
-        handleField(
-          "bulkmeterreading",
-          "components.div.children.searchResults",
-          "props.rows",
-          data.length
-        )
-      );
-      showHideTable(true, dispatch);
-      if (!isEmpty(response)) {
-
-        loadUlbLogo(tenantId);
-      };
-    } catch (error) {
-      dispatch(toggleSnackbar(true, error.message, "error"));
-      console.log(error);
+  // else {
+  for (var key in searchScreenObject) {
+    if (
+      searchScreenObject.hasOwnProperty(key) &&
+      searchScreenObject[key] === ""
+    ) {
+      delete searchScreenObject[key];
     }
   }
-};
+  let serviceObject = get(
+    state.screenConfiguration.preparedFinalObject,
+    "searchScreenMdmsData.BillingService.BusinessService"
+  ).filter(item => item.code === searchScreenObject.businesService);
+
+  searchScreenObject.url = serviceObject && serviceObject[0] && serviceObject[0].billGineiURL;
+  searchScreenObject.tenantId = process.env.REACT_APP_NAME === "Employee" ? getTenantId() : JSON.parse(getUserInfo()).permanentCity;
+  const getGroupBillSearch = async (dispatch, searchScreenObject) => {
+    try {
+      dispatch(toggleSpinner(true));
+
+      const requestBody = {
+        tenantId: getTenantId() || tenantId,
+        locality: searchScreenObject.locality || "",
+        offset: searchScreenObject.offset !== undefined ? searchScreenObject.offset : 200
+      };
+      let url = `ws-calculator/meterConnection/_searchV2?tenantId=${encodeURIComponent(getTenantId())}`;
+
+      if (searchScreenObject.batch) {
+        url += `&block=${encodeURIComponent(searchScreenObject.batch)}`;
+      }
+
+      if (searchScreenObject.locality) {
+        url += `&locality=${encodeURIComponent(searchScreenObject.locality)}`;
+      }
+
+      if (consumerId) {
+        url += `&connectionNos=${encodeURIComponent(consumerId)}`;
+      }
+
+      if (searchScreenObject.zone) {
+        url += `&zone=${encodeURIComponent(searchScreenObject.zone)}`;
+      }
+
+      if (searchScreenObject.group) {
+        url += `&groups=${encodeURIComponent(searchScreenObject.group)}`;
+      }
+
+      url += `&offset=${encodeURIComponent(requestBody.offset)}`;
+      const response = await httpRequest("post", url, "_searchV2", []);
+      // dispatch(toggleSpinner(false));
+      // return response;
+
+      const bills = (response && response.bulkMeterReadings) || [];
+      dispatch(
+        prepareFinalObject("searchScreenMdmsData.bulkMeterReadings", bills)
+      );
+      dispatch(toggleSpinner(false));
+      return response;
+    } catch (error) {
+      dispatch(toggleSpinner(false));
+      dispatch(
+        toggleSnackbar(
+          true,
+          { labelName: error.message || "Something went wrong", labelKey: error.message || "ERROR" },
+          "error"
+        )
+      );
+      return {};
+    }
+
+
+  };
+  const responseFromAPI = await getGroupBillSearch(dispatch, searchScreenObject);
+
+
+  const bills = (responseFromAPI && responseFromAPI.bulkMeterReadings) || [];
+  dispatch(
+    prepareFinalObject("searchScreenMdmsData.billSearchResponse", bills)
+  );
+  const response = [];
+  for (let i = 0; i < bills.length; i++) {
+
+    response.push({
+      connectionNo: get(bills[i], "connectionNo"),
+      oldConnectionNo: get(bills[i], "oldConnectionNo") || "-",
+      lastReading: get(bills[i], "currentReading"),
+      // currentReading may come from API (per consumer). Use existing field if present.
+      currentReading: get(bills[i], "currentReading") || "",
+      currentReadingDate: get(bills[i], "currentReadingDate"),
+      billingPeriod: get(bills[i], "billingPeriod"),
+      meterStatus: get(bills[i], "meterStatus"),
+      usageCategory: get(bills[i], "usageCategory") || "",
+      tenantId: tenantId
+    })
+
+  }
+  try {
+    let data = response.map(item => ({
+      ["Consumer ID"]: item.connectionNo || "-",
+      ["Usage Category"]: item.usageCategory || "-",
+      // last confirmed reading from system
+      ["Last Reading"]: item.currentReading || "-",
+
+      // user will enter these for bulk update; keep empty initially
+      ["New Reading(in KL)"]: "",
+      ["New Reading Date"]: "",
+
+      // existing reading date from system
+      ["Last Reading Date"]:
+        convertEpochToDate(item.currentReadingDate) || "-",
+      ["Billing Period"]: item.billingPeriod || "-",
+      ["Meter Status"]: item.meterStatus || "-",
+      ["TENANT_ID"]: item.tenantId,
+      ["Old Connection No"]: item.oldConnectionNo || "-"
+    }));
+    dispatch(
+      handleField(
+        "bulkmeterreading",
+        "components.div.children.searchResults",
+        "props.data",
+        data
+      )
+    );
+    dispatch(
+      handleField(
+        "bulkmeterreading",
+        "components.div.children.searchResults",
+        "props.rows",
+        data.length
+      )
+    );
+    showHideTable(true, dispatch);
+    showHideUpdateAllButton(!isEmpty(response), dispatch);
+    if (!isEmpty(response)) {
+
+
+      loadUlbLogo(tenantId);
+    };
+  } catch (error) {
+    dispatch(toggleSnackbar(true, error.message, "error"));
+    console.log(error);
+  }
+}//};
 
 const showHideTable = (booleanHideOrShow, dispatch) => {
   dispatch(
@@ -249,4 +293,13 @@ const showHideTable = (booleanHideOrShow, dispatch) => {
   );
 };
 
-
+const showHideUpdateAllButton = (isVisible, dispatch) => {
+  dispatch(
+    handleField(
+      "bulkmeterreading",
+      "components.div.children.button.children.buttonContainer.children.updateAllButton.visible",
+      "props.visible",
+      isVisible
+    )
+  );
+};
