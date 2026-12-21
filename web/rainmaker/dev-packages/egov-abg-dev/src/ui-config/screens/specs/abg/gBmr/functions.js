@@ -95,6 +95,21 @@ export const searchApiCall = async (state, dispatch) => {
     "bulkmeterreading"
   );
 
+  const consumerId = (searchScreenObject.connectionNos || "").trim();
+  if (!searchScreenObject.locality && !consumerId) {
+    dispatch(
+      toggleSnackbar(
+        true,
+        {
+          labelName: "Enter a Consumer ID or select a Location/Mohalla to search",
+          labelKey: "ABG_SEARCH_SELECT_AT_LEAST_ONE_TOAST_MESSAGE"
+        },
+        "warning"
+      )
+    );
+    return;
+  }
+
   // if (!(isSearchBoxFirstRowValid && isSearchBoxSecondRowValid)) {
   //   dispatch(
   //     toggleSnackbar(
@@ -156,6 +171,10 @@ export const searchApiCall = async (state, dispatch) => {
 
       if (searchScreenObject.locality) {
         url += `&locality=${encodeURIComponent(searchScreenObject.locality)}`;
+      }
+
+      if (consumerId) {
+        url += `&connectionNos=${encodeURIComponent(consumerId)}`;
       }
 
       if (searchScreenObject.zone) {
