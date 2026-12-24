@@ -318,10 +318,10 @@ const screenConfig = {
         window.location.href = weblink
       }, 1500)
     }
-    // Calling the Bill so that payer information can be set in the PDF for Citizen application
-    if (process.env.REACT_APP_NAME === "Citizen") {
-      generateBill(dispatch, consumerCode, tenant, businessService);
-    }
+    // // Calling the Bill so that payer information can be set in the PDF for Citizen application
+    // if (process.env.REACT_APP_NAME === "Citizen") {
+    //   generateBill(dispatch, consumerCode, tenant, businessService);
+    // }
     const data = getAcknowledgementCard(
       state,
       dispatch,
