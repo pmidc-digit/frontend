@@ -72,6 +72,7 @@ export const searchApiCall = async (state, dispatch) => {
         payloadbillingPeriod = await httpRequest("post", "/egov-mdms-service/v1/_search", "_search", [], mdmsBody);
         
       } catch (err) { console.log(err) }
+      queryObject.push({ key: "searchType", value: "CONNECTION" });
       let getSearchResult = getSearchResults(queryObject)
       let getSearchResultForSewerage = getSearchResultsForSewerage(queryObject, dispatch)
       let finalArray = [];
